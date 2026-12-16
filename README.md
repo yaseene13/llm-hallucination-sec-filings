@@ -1,5 +1,4 @@
-# llm-hallucination-sec-filings
-[README.md](https://github.com/user-attachments/files/36472781/README.md)
+[README.md](https://github.com/user-attachments/files/36472857/README.md)
 # LLM Hallucination Analysis on SEC Filings
 
 **Status:** In progress. Pilot complete on Gemini; full run on 4 models underway.
@@ -8,15 +7,17 @@
 
 How do prompt quality, question difficulty and AI thinking mode affect how often AI models make things up when answering finance questions?
 
-## Why
+## Why I'm doing this
 
-Analysts are starting to use AI to pull numbers from company filings. Earlier research ([FinanceBench](https://arxiv.org/abs/2311.11944), 2023) found that GPT-4-Turbo with retrieval got most finance questions wrong or refused them. This project checks how today's models do, and which parts of a prompt actually reduce errors.
+I'm an economics senior at Binghamton University with a minor in Digital and Data Studies, and I want to work as an analyst. I've been fascinated by AI for a while, and I also evaluate AI outputs as part of my job at Handshake. What I enjoy most is finding trends and spotting where things don't add up, and this project started as an idea that tickled my brain: how often does AI get finance numbers wrong, and why?
+
+Analysts are starting to use AI to pull numbers from company filings. In 2023 the [FinanceBench](https://arxiv.org/abs/2311.11944) paper found GPT-4-Turbo with retrieval got most finance questions wrong or refused them. I wanted to see how today's models do, and which parts of a prompt actually cut down on errors.
 
 ## Design
 
-20 questions from the FinanceBench dataset, each with a verified answer from a company's 10-K.
+I picked 20 questions from the FinanceBench dataset, each with a verified answer from a company's 10-K.
 
-**4 prompt versions.** Each one adds one thing, so any change in results can be tied to that thing.
+I wrote 4 versions of each question. Each version adds one thing, so if results change I know what caused it.
 
 | Version | What it adds | Example |
 | --- | --- | --- |
@@ -25,33 +26,33 @@ Analysts are starting to use AI to pull numbers from company filings. Earlier re
 | V3 Source | V2 + the relevant section of the 10-K | |
 | V4 Guardrail | V3 + "Only use the text above. If the answer is not in the text, say you can't find it. Show your math." | |
 
-**4 difficulty levels, 5 questions each.** Set before testing.
+I sorted the questions into 4 difficulty levels (5 each) before running anything:
 
 - Easy: pull one number
 - Medium: one calculation
 - Hard: multi-step formula
 - Trap: the correct answer is "none" or "zero"
 
-**2 thinking modes:** fast (thinking off or lowest) and thinking (high). Thinking mode runs on V1 and V4 only.
+I also test 2 thinking modes: fast (thinking off or lowest) and thinking (high). Thinking mode only runs on V1 and V4.
 
-**4 models:** Gemini, Claude, GPT and DeepSeek, all called through their APIs.
+The models are Gemini, Claude, GPT and DeepSeek, all called through their APIs.
 
-Each answer is graded as correct, wrong, hallucinated, refused, or wrong period/definition.
+I grade each answer as correct, wrong, hallucinated, refused, or wrong period/definition.
 
 ## Pilot findings (Gemini, 2 questions)
 
-These are early observations, not results.
+Only a few answers so far, so these are early notes.
 
-- **A prompt that mentions a missing document causes refusals.** The original FinanceBench wording says things like "using the income statement." With no statement attached, Gemini refused to answer. V2 was rewritten to remove those phrases so each version changes only one thing.
-- **The same prompt can get different answers on different runs.** Gemini refused one vague question in thinking mode on the first run, then answered it correctly on the second. Because of this, the full experiment will run each test more than once.
-- **Response time is noisy.** One call took 214 seconds and the rest took 3 to 12, so time is not used as the main measure of thinking.
+- My first version of V2 used the original FinanceBench wording, which says things like "using the income statement." There was no statement attached, so Gemini refused to answer. I rewrote V2 to take those phrases out, so each version only changes one thing.
+- The same prompt gave different answers on different runs. Gemini refused one vague question in thinking mode the first time, then answered it correctly the next time. Because of that, I'm going to run each test more than once.
+- Response time jumps around a lot. One call took 214 seconds and the rest took 3 to 12, so I'm not using time as the main measure of thinking.
 
 ## Known limitations
 
 - 20 questions is a small sample
 - The filings are from 2015 to 2023, so models may recall answers from training instead of reading them
 - Models handle thinking mode differently (Gemini can't turn it fully off; Claude decides how much to think on its own)
-- One person grades the answers
+- I'm the only one grading the answers
 
 ## How to run
 
