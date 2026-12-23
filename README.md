@@ -1,7 +1,7 @@
-[README.md](https://github.com/user-attachments/files/36472857/README.md)
+[README.md](https://github.com/user-attachments/files/36741069/README.md)
 # LLM Hallucination Analysis on SEC Filings
 
-**Status:** In progress. Pilot complete on Gemini; full run on 4 models underway.
+**Status:** Complete (December 2026). 1,080 answers collected and graded.
 
 ## Question
 
@@ -35,9 +35,53 @@ I sorted the questions into 4 difficulty levels (5 each) before running anything
 
 I also test 2 thinking modes: fast (thinking off or lowest) and thinking (high). Thinking mode only runs on V1 and V4.
 
-The models are Gemini, Claude, GPT and DeepSeek, all called through their APIs.
+The models are Claude (Sonnet 5.5), GPT (6.1) and DeepSeek (Flash), all called through their APIs. Every test runs 3 times, which comes to 1,080 answers. I ran an early pilot on Gemini but left it out of the full run because the API needed a $50 prepay.
 
-I grade each answer as correct, wrong, hallucinated, refused, or wrong period/definition.
+A script auto-grades the number questions (`grade.py`). A second script suggests a grade for everything it can't match (`suggest_grades.py`), and I check those by hand. The grades are:
+
+- correct
+- wrong definition: used a different formula or period
+- wrong: had the filing but made a math error
+- hallucinated: stated a number or fact that isn't real
+- refused: said it couldn't answer
+- over-refused: had what it needed but still said it couldn't answer
+
+## Results
+
+**Main finding: giving the model the filing matters far more than how you word the question.** With nothing but their memory, GPT and DeepSeek made up an answer more than 1 in 3 times. With the filing pasted in, made-up answers dropped to about zero for all three models.
+
+Accuracy on the number questions (traps not included):
+
+| | V1 Vague | V2 Specific | V3 Source | V4 Guardrail |
+| --- | --- | --- | --- | --- |
+| Claude | 79% | 84% | 100% | 100% |
+| DeepSeek | 64% | 67% | 100% | 100% |
+| GPT | 46% | 47% | 100% | 99% |
+
+Share of all answers that were hallucinated:
+
+| | V1 Vague | V2 Specific | V3/V4 with filing |
+| --- | --- | --- | --- |
+| Claude | 5% | 3% | 0% |
+| GPT | 36% | 42% | 0% |
+| DeepSeek | 36% | 35% | 0% |
+
+What I found:
+
+- **Making the question more specific barely helped.** Accuracy rose only a few points for each model, and GPT and DeepSeek made up answers just as often.
+- **The models get things wrong in different ways.** When Claude didn't know, it usually said so or used a different formula. GPT and DeepSeek gave confident, specific numbers that were wrong, and often a different wrong number on each run (for example, 3M's capex came back anywhere from $1.5B to $1.84B).
+- **Trap questions caught the most made-up answers.** When the real answer was "none," GPT and DeepSeek invented restructuring costs ($28M to $88M), bond listings and acquisitions that don't exist. With the filing included, they mostly got these right.
+- **Thinking mode helped on vague prompts.** Accuracy went from 49% to 59%, mostly from GPT (36% to 51%) and DeepSeek (53% to 67%). This goes against my Gemini pilot, where thinking mode caused a refusal.
+- **The guardrail had side effects.** "Only use the text" made a few answers say "I can't tell" when the filing clearly said no. "Show your math" made some models do pointless math, like counting how many times a word appears.
+- **Some misses aren't hallucinations.** On multi-step questions (days payable outstanding, cash conversion cycle) the models often used a different but reasonable formula. I count those separately. Many inputs the models "remembered" turned out to be made up, so most misses on these questions still count as hallucinations.
+- **GPT was the slowest.** Answers averaged 23 seconds, compared with about 4 to 5 for the others. In thinking mode on vague prompts, it often took over 100 seconds.
+
+- **One trap question didn't work on vague prompts.** The vague PepsiCo question asked about "major lawsuits," so models listed real-world cases instead of what the 10-K calls material. I count those as wrong definition, not hallucination.
+- **One model talked itself out of a hallucination.** On the Ulta question, DeepSeek started naming acquisitions, kept correcting itself ("No... No..."), and ended at the right answer: none.
+
+How I graded: a script made the first pass. Then every answer it wasn't sure about was reviewed one by one with help from Claude, plus a spot-check of 30 it was sure about. The review agreed with 28 of the 30 spot-checks, and with 80% of the script's guesses overall. Most of the changes were "wrong definition" guesses that turned out to use made-up inputs.
+
+What this means: better prompts alone won't fix hallucination in finance. The model needs the actual document, and a model that says "I'm not sure" is safer than one that guesses.
 
 ## Pilot findings (Gemini, 2 questions)
 
@@ -52,7 +96,8 @@ Only a few answers so far, so these are early notes.
 - 20 questions is a small sample
 - The filings are from 2015 to 2023, so models may recall answers from training instead of reading them
 - Models handle thinking mode differently (Gemini can't turn it fully off; Claude decides how much to think on its own)
-- I'm the only one grading the answers
+- I'm the only one grading the answers, and the first pass of grades came from a script
+- It's one version of each model, and results could change with newer versions
 
 ## How to run
 
@@ -64,12 +109,16 @@ pip install openai anthropic google-genai python-dotenv
 2. In `run_tests.py`, set `MODELS_TO_RUN` to the models you have keys for
 3. Run `python run_tests.py` (starts in dry-run mode, which prints prompts without calling any API)
 4. Set `DRY_RUN = False` to collect answers into `results.csv`
+5. Run `python grade.py`, then `python suggest_grades.py`, to make `results_graded.csv`
 
 ## Files
 
 - `run_tests.py`: sends each prompt version to each model and saves the answers
 - `questions.csv`: the 20 questions, all prompt versions, verified answers and filing excerpts
-- `results.csv`: model answers, ready for grading
+- `results.csv`: raw model answers (1,080 rows)
+- `grade.py`: auto-grades the answers that match the verified number
+- `suggest_grades.py`: suggests a grade for everything else
+- `results_graded.csv`: answers with auto grades, suggested grades and my final grades
 - `.env.example`: template for API keys
 
 ## Credit
